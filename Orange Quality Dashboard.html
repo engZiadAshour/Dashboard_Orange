@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Orange Quality Dashboard</title>
+<meta name="theme-color" content="#1B7F3B">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#F7F9F8;--card:#fff;--ink:#1F2937;--mut:#6B7280;--line:#D7E8DD;--pri:#1B7F3B;--btn:#2E9E4F;--pri2:#E8F5EC;--ok:#2E9E4F;--bad:#DC2626;--warn:#F59E0B;--info:#2F80ED;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a14;--card:#16251c;--ink:#F3F7F4;--mut:#9FB2A6;--line:#264033;--pri:#3DBE67;--btn:#2E9E4F;--pri2:#1C3A28}}
+:root[data-theme="dark"]{--bg:#0f1a14;--card:#16251c;--ink:#F3F7F4;--mut:#9FB2A6;--line:#264033;--pri:#3DBE67;--btn:#2E9E4F;--pri2:#1C3A28}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;line-height:1.55}
+.wrap{max-width:1180px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{margin:0;font-size:1.5rem;color:var(--pri)}h1 small{display:block;font-size:.8rem;color:var(--mut);font-weight:400}
+h2{margin:0 0 10px;font-size:1.05rem}
+.btn{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 14px;border-radius:999px;transition:.15s}
+.btn:hover{border-color:var(--pri)}
+.btn.on{background:var(--btn);border-color:var(--btn);color:#fff}
+.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;gap:8px;overflow-x:auto;padding:8px 0;background:var(--bg)}
+.nav .btn{white-space:nowrap}
+.sec{display:none}.sec.on{display:block}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+.kpi b{display:block;font-size:1.7rem;color:var(--pri);line-height:1.2}.kpi span{color:var(--mut);font-size:.85rem}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.cv{position:relative;height:290px}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600}
+.scroll{overflow-x:auto}
+.note{background:var(--pri2);border-radius:10px;padding:10px 12px;font-size:.88rem;margin-top:10px}
+.hm td{font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <h1>🍊 Orange Quality Dashboard<small>Data cleaning · EDA · Statistics · Model performance</small></h1>
+ <button class="btn" id="theme">🌓 Toggle theme</button>
+</header>
+
+<div class="grid kpis">
+ <div class="card kpi"><b style="color:var(--info)">13,053</b><span>Clean images</span></div>
+ <div class="card kpi"><b>5</b><span>Classes</span></div>
+ <div class="card kpi"><b>0%</b><span>Removal rate (cleaning)</span></div>
+ <div class="card kpi"><b>98.6%</b><span>Baseline accuracy (Test)</span></div>
+ <div class="card kpi"><b style="color:var(--bad)">54%</b><span>Defect-class share</span></div>
+</div>
+
+<div class="nav" id="nav">
+ <button class="btn on" data-s="s1">Overview</button>
+ <button class="btn" data-s="s2">Data Quality</button>
+ <button class="btn" data-s="s3">Features</button>
+ <button class="btn" data-s="s4">Model Performance</button>
+ <button class="btn" data-s="s5">Quality Grades</button>
+</div>
+
+<section class="sec on" id="s1">
+ <div class="grid g2">
+  <div class="card"><h2>Class distribution</h2>
+   <div class="bar" id="splitBtns">
+    <button class="btn on" data-v="all">All</button><button class="btn" data-v="train">Train</button><button class="btn" data-v="val">Val</button><button class="btn" data-v="test">Test</button>
+   </div>
+   <div class="cv"><canvas id="cDist"></canvas></div>
+  </div>
+  <div class="card"><h2>Classes &amp; counts</h2>
+   <div class="bar" id="clsBtns"></div>
+   <div class="scroll"><table id="tDist"></table></div>
+   <div class="note">The dataset is slightly imbalanced: the largest-to-smallest class ratio is 2.85 and the balance index is 0.966. Rotten is the smallest class (8.07%), so a higher class weight (2.479) is suggested for training.</div>
+  </div>
+ </div>
+</section>
+
+<section class="sec" id="s2">
+ <div class="grid g2">
+  <div class="card"><h2>Cleaning summary (Role 3)</h2>
+   <table>
+    <tr><th>Metric</th><th>Value</th></tr>
+    <tr><td>Raw files</td><td>13,053</td></tr>
+    <tr><td>Quarantined files</td><td>0</td></tr>
+    <tr><td>Tiny files flagged for review</td><td>89</td></tr>
+    <tr><td>Near-duplicate pairs</td><td>4,430</td></tr>
+    <tr><td>…across different classes (possible label noise)</td><td>284</td></tr>
+    <tr><td>…across Train/Val/Test splits</td><td>2,103</td></tr>
+    <tr><td>Test images with a near-twin in Train</td><td>488 (24.9%)</td></tr>
+    <tr><td>Outlier images</td><td>131 (1.0%)</td></tr>
+   </table>
+   <div class="note">⚠️ Near-duplicates between Train and Test can inflate the 98.6% accuracy. Review them before treating the numbers as final.</div>
+  </div>
+  <div class="card"><h2>cleaning_report.csv</h2>
+   <div class="bar" id="crBtns">
+    <button class="btn on" data-v="near_duplicate">Near-duplicates</button><button class="btn" data-v="tiny_file">Tiny files</button><button class="btn" data-v="size">Avg. size (KB)</button>
+   </div>
+   <div class="cv"><canvas id="cCR"></canvas></div>
+   <div class="note">The uploaded file has only 2,753 images (paths from a local machine), while the notebooks report 13,053. It is likely an earlier run or a subset. All images are RGB, JPEG, 224×224, with no corrupted or exact duplicates.</div>
+  </div>
+ </div>
+</section>
+
+<section class="sec" id="s3">
+ <div class="grid g2">
+  <div class="card"><h2>Feature mean per class</h2>
+   <div class="bar" id="featBtns"></div>
+   <div class="cv"><canvas id="cFeat"></canvas></div>
+  </div>
+  <div class="card"><h2>Most discriminative features (Kruskal-Wallis)</h2>
+   <div class="bar" id="topBtns"><button class="btn on" data-v="5">Top 5</button><button class="btn" data-v="10">Top 10</button><button class="btn" data-v="15">All</button></div>
+   <div class="cv"><canvas id="cKW"></canvas></div>
+   <div class="note">All 15 features show a large effect (p ≈ 0). The strongest are <b>green_ratio</b>, <b>sharpness</b> and <b>brown_ratio</b>.</div>
+  </div>
+ </div>
+</section>
+
+<section class="sec" id="s4">
+ <div class="grid g2">
+  <div class="card"><h2>Per-class metrics (Test)</h2>
+   <div class="bar" id="mBtns">
+    <button class="btn on" data-v="p">Precision</button><button class="btn" data-v="r">Recall</button><button class="btn" data-v="f">F1</button>
+   </div>
+   <div class="cv"><canvas id="cM"></canvas></div>
+   <div class="note">Random Forest on image features: accuracy 0.9857 and macro-F1 0.9855 on 1,958 test images. The most confused pair is blackspotted vs. cankered (19 errors).</div>
+  </div>
+  <div class="card"><h2>Confusion matrix</h2>
+   <div class="bar"><button class="btn" id="cmNorm">Show as %</button></div>
+   <div class="scroll"><table class="hm" id="tCM"></table></div>
+   <h2 style="margin-top:16px">Defects flagged by a simple color rule</h2>
+   <div class="cv" style="height:200px"><canvas id="cDet"></canvas></div>
+  </div>
+ </div>
+</section>
+
+<section class="sec" id="s5">
+ <div class="card"><h2>Provisional grade scenarios</h2>
+  <div class="bar" id="scBtns">
+   <button class="btn on" data-v="Baseline">Baseline</button><button class="btn" data-v="Lenient">Lenient</button><button class="btn" data-v="Strict">Strict</button>
+  </div>
+  <div class="grid g2">
+   <div class="cv"><canvas id="cGr"></canvas></div>
+   <div><div class="scroll"><table id="tGr"></table></div><p id="scDesc" class="note"></p></div>
+  </div>
+  <div class="note">⚠️ Grades A/B/Rejected are provisional and still need approval from the AI &amp; CV team. Defect shares are within the dataset only and do not represent the real production defect rate.</div>
+ </div>
+</section>
+</div>
+
+<script>
+const CL=["blackspotted_orange","cankered_orange","fresh_orange","green_orange","rotten_orange"];
+const AR={blackspotted_orange:"Black spotted",cankered_orange:"Cankered",fresh_orange:"Fresh",green_orange:"Green",rotten_orange:"Rotten"};
+const COL={blackspotted_orange:"#6B7280",cankered_orange:"#F59E0B",fresh_orange:"#2E9E4F",green_orange:"#8FCB9F",rotten_orange:"#DC2626"};
+const SP={train:[2100,2100,2100,2100,737],val:[450,450,450,450,158],test:[450,450,450,450,158]};
+const FEAT={
+ "mean_r":[.618,.657,.828,.579,.772],"mean_g":[.503,.570,.646,.586,.744],"mean_b":[.370,.391,.450,.419,.662],
+ "brightness":[.522,.575,.678,.565,.743],"contrast":[.213,.239,.202,.258,.179],"sharpness":[.004,.005,.003,.007,.001],
+ "edge_density":[.018,.026,.019,.036,.005],"dark_ratio":[.038,.039,.004,.066,.010],"orange_ratio":[.492,.494,.533,.060,.210],
+ "green_ratio":[0,.004,.011,.097,.005],"brown_ratio":[.206,.126,.046,.008,.059],"background_ratio":[.291,.330,.364,.359,.614],"mean_s":[.487,.484,.480,.418,.236]};
+const KW=[["green_ratio",.7144],["sharpness",.6289],["brown_ratio",.6259],["edge_density",.6093],["mean_r",.5975],["orange_ratio",.5625],["mean_v",.5560],["contrast",.5536],["dark_ratio",.5454],["mean_h",.5366],["brightness",.4314],["mean_g",.4158],["mean_s",.2934],["mean_b",.2783],["background_ratio",.2477]];
+const CM=[[438,10,1,0,1],[9,440,0,1,0],[0,2,448,0,0],[0,0,0,450,0],[4,0,0,0,154]];
+const PRF={p:[.9712,.9735,.9978,.9978,.9935],r:[.9733,.9778,.9956,1,.9747],f:[.9723,.9756,.9967,.9989,.984]};
+const DET=[84.5,63.7,9.4,99.6,35.0];
+const CR={near_duplicate:[484,353,850,496,443],tiny_file:[0,0,88,0,42],size:[7.36,7.47,6.16,7.96,7.14]};
+const GR={Baseline:{A:3000,B:3000,R:7053,d:"A = Fresh · B = Green · Rejected = Black spotted + Cankered + Rotten"},
+ Lenient:{A:3000,B:9000,R:1053,d:"A = Fresh · B = Green + Black spotted + Cankered · Rejected = Rotten only"},
+ Strict:{A:3000,B:0,R:10053,d:"A = Fresh only · every other class = Rejected"}};
+const S={split:"all",hide:new Set(),feat:"brown_ratio",top:5,cr:"near_duplicate",m:"p",pct:false,sc:"Baseline"};
+const $=id=>document.getElementById(id), ch={};
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function mk(id,cfg){ if(ch[id])ch[id].destroy();
+ const t=css('--mut'),g=css('--line');
+ Chart.defaults.font.family='system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';Chart.defaults.color=t;
+ cfg.options=Object.assign({responsive:true,maintainAspectRatio:false},cfg.options||{});
+ const sc=cfg.options.scales;if(sc)for(const k in sc)sc[k].grid=Object.assign({color:g},sc[k].grid||{});
+ ch[id]=new Chart($(id),cfg);}
+const idx=()=>CL.map((c,i)=>i).filter(i=>!S.hide.has(CL[i]));
+const fmt=n=>n.toLocaleString('en-US');
+function bindBtns(id,fn){$(id).addEventListener('click',e=>{const b=e.target.closest('.btn');if(!b)return;
+ [...$(id).children].forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.v);});}
+
+function dist(){
+ const v=S.split==="all"?CL.map((c,i)=>SP.train[i]+SP.val[i]+SP.test[i]):SP[S.split], ids=idx(), tot=ids.reduce((a,i)=>a+v[i],0);
+ mk('cDist',{type:'doughnut',data:{labels:ids.map(i=>AR[CL[i]]),datasets:[{data:ids.map(i=>v[i]),backgroundColor:ids.map(i=>COL[CL[i]]),borderWidth:0}]},options:{plugins:{legend:{position:'bottom'}}}});
+ $('tDist').innerHTML='<tr><th>Class</th><th>Count</th><th>%</th></tr>'+ids.map(i=>`<tr><td>${AR[CL[i]]}</td><td>${fmt(v[i])}</td><td>${(v[i]/tot*100).toFixed(1)}%</td></tr>`).join('')+`<tr><th>Total</th><th>${fmt(tot)}</th><th>100%</th></tr>`;
+}
+function cr(){
+ const k=S.cr,lab={near_duplicate:'Near-duplicates',tiny_file:'Tiny files',size:'Avg. size (KB)'};
+ mk('cCR',{type:'bar',data:{labels:CL.map(c=>AR[c]),datasets:[{label:lab[k],data:CR[k],backgroundColor:CL.map(c=>COL[c]),borderRadius:6}]},options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+}
+function feat(){
+ mk('cFeat',{type:'bar',data:{labels:CL.map(c=>AR[c]),datasets:[{label:S.feat,data:FEAT[S.feat],backgroundColor:CL.map(c=>COL[c]),borderRadius:6}]},options:{plugins:{legend:{display:false},title:{display:true,text:S.feat}},scales:{y:{beginAtZero:true}}}});
+}
+function kw(){
+ const d=KW.slice(0,S.top);
+ mk('cKW',{type:'bar',data:{labels:d.map(x=>x[0]),datasets:[{label:'ε²',data:d.map(x=>x[1]),backgroundColor:css('--pri'),borderRadius:5}]},options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,max:1}}}});
+}
+function met(){
+ const n={p:'Precision',r:'Recall',f:'F1'}[S.m];
+ mk('cM',{type:'bar',data:{labels:CL.map(c=>AR[c]),datasets:[{label:n,data:PRF[S.m],backgroundColor:CL.map(c=>COL[c]),borderRadius:6}]},options:{plugins:{legend:{display:false}},scales:{y:{min:.9,max:1}}}});
+}
+function cm(){
+ $('tCM').innerHTML='<tr><th>Actual ↓ / Predicted →</th>'+CL.map(c=>`<th>${AR[c]}</th>`).join('')+'</tr>'+CM.map((r,i)=>{const s=r.reduce((a,b)=>a+b,0);
+  return `<tr><th>${AR[CL[i]]}</th>`+r.map((v,j)=>{const a=v/s;const bg=i===j?`rgba(46,158,79,${.15+a*.55})`:(v?`rgba(220,38,38,${Math.min(.15+a*8,.8)})`:'transparent');
+   return `<td style="background:${bg}">${S.pct?(a*100).toFixed(1)+'%':v}</td>`}).join('')+'</tr>'}).join('');
+ $('cmNorm').textContent=S.pct?'Show as counts':'Show as %';
+}
+function det(){
+ mk('cDet',{type:'bar',data:{labels:CL.map(c=>AR[c]),datasets:[{label:'% flagged by rule',data:DET,backgroundColor:CL.map(c=>COL[c]),borderRadius:5}]},options:{indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,max:100}}}});
+}
+function gr(){
+ const g=GR[S.sc],tot=g.A+g.B+g.R;
+ mk('cGr',{type:'doughnut',data:{labels:['A','B','Rejected'],datasets:[{data:[g.A,g.B,g.R],backgroundColor:['#2E9E4F','#F59E0B','#DC2626'],borderWidth:0}]},options:{plugins:{legend:{position:'bottom'}}}});
+ $('tGr').innerHTML='<tr><th>Grade</th><th>Count</th><th>%</th></tr>'+[['A',g.A],['B',g.B],['Rejected',g.R]].map(([n,v])=>`<tr><td>${n}</td><td>${fmt(v)}</td><td>${(v/tot*100).toFixed(1)}%</td></tr>`).join('');
+ $('scDesc').textContent=g.d;
+}
+const draw={s1:dist,s2:cr,s3:()=>{feat();kw()},s4:()=>{met();cm();det()},s5:gr};
+let cur='s1';
+function show(s){cur=s;document.querySelectorAll('.sec').forEach(e=>e.classList.toggle('on',e.id===s));
+ [...$('nav').children].forEach(b=>b.classList.toggle('on',b.dataset.s===s));draw[s]();}
+
+$('nav').addEventListener('click',e=>{const b=e.target.closest('.btn');if(b)show(b.dataset.s)});
+bindBtns('splitBtns',v=>{S.split=v;dist()});
+$('clsBtns').innerHTML=CL.map(c=>`<button class="btn on" data-c="${c}" style="border-color:${COL[c]}">${AR[c]}</button>`).join('');
+$('clsBtns').addEventListener('click',e=>{const b=e.target.closest('.btn');if(!b)return;const c=b.dataset.c;
+ if(S.hide.has(c))S.hide.delete(c);else if(S.hide.size<4)S.hide.add(c);b.classList.toggle('on',!S.hide.has(c));dist()});
+bindBtns('crBtns',v=>{S.cr=v;cr()});
+$('featBtns').innerHTML=Object.keys(FEAT).map(f=>`<button class="btn${f===S.feat?' on':''}" data-v="${f}">${f}</button>`).join('');
+bindBtns('featBtns',v=>{S.feat=v;feat()});
+bindBtns('topBtns',v=>{S.top=+v;kw()});
+bindBtns('mBtns',v=>{S.m=v;met()});
+$('cmNorm').onclick=()=>{S.pct=!S.pct;cm()};
+bindBtns('scBtns',v=>{S.sc=v;gr()});
+$('theme').onclick=()=>{const r=document.documentElement,d=css('--bg')==='#0f1a14';r.setAttribute('data-theme',d?'light':'dark');draw[cur]()};
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>draw[cur]());
+show('s1');
+</script>
+</body>
+</html>
